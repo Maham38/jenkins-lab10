@@ -1,49 +1,49 @@
-pipeline {
-    agent {
-        docker {
-            image 'node:22-alpine'
-        }
-    }
 
-    environment {
-        HOME = '.'
-    }
+pipeline {
+    agent none
 
     stages {
-        stage('Environment') {
+        stage('Build with Node') {
+            agent {
+                docker {
+                    image 'node:22-alpine'
+                }
+            }
+
+            environment {
+                HOME = '.'
+            }
+
             steps {
-                echo 'Checking the build environment inside the container'
+                echo 'Building application inside Node container'
+
+                git 'https://github.com/Maham38/jenkins-lab10.git'
+
                 sh 'node --version'
                 sh 'npm --version'
-                sh 'id'
-                sh 'head -2 /etc/os-release'
-            }
-        }
-
-        stage('Install') {
-            steps {
-                echo 'Installing dependencies'
                 sh 'npm install'
-            }
-        }
-
-        stage('Build') {
-            steps {
-                echo 'Building the application'
                 sh 'npm run build'
                 sh 'ls -l dist'
+
+                stash name: 'build-files', includes: 'dist/**'
             }
         }
-    }
 
-    post {
-        success {
-            archiveArtifacts artifacts: 'dist/**', fingerprint: true
-            echo 'Build succeeded and artifacts were archived'
-        }
+        stage('Inspect with Alpine') {
+            agent {
+                docker {
+                    image 'alpine:3.20'
+                }
+            }
 
-        failure {
-            echo 'Build failed. Read the console output above.'
+            steps {
+                echo 'Inspecting build files inside Alpine container'
+
+                unstash 'build-files'
+
+                sh 'ls -l dist'
+                sh 'cat dist/build-info.txt'
+            }
         }
     }
 }
